@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { loadState, saveState } from "../../tasks/index.js";
-import { createCheckpoint, isGitRepo } from "../../git/index.js";
+import { detectVcs } from "../../vcs/index.js";
 
 export const startTaskSchema = z.object({
   taskId: z.string().describe("ID of the task to start"),
@@ -110,27 +110,24 @@ export const startTaskTool = {
         };
       }
 
-      // Create git checkpoint for rollback capability
+      // Create VCS checkpoint for rollback capability
       let checkpointInfo: { created: boolean; message: string } = {
         created: false,
-        message: "Not in a git repository",
+        message: "No VCS detected",
       };
 
-      const inGitRepo = await isGitRepo();
-      if (inGitRepo) {
-        const checkpoint = await createCheckpoint(input.taskId);
+      const vcs = await detectVcs();
+      if (vcs) {
+        const checkpoint = await vcs.createCheckpoint(input.taskId, process.cwd());
         if (checkpoint) {
-          state.checkpoint = {
-            taskId: input.taskId,
-            stashRef: checkpoint.ref,
-            hadChanges: checkpoint.hadChanges,
-            createdAt: new Date().toISOString(),
-          };
+          state.checkpoint = checkpoint;
           checkpointInfo = {
             created: true,
-            message: checkpoint.hadChanges
-              ? "Checkpoint created (changes stashed)"
-              : "Checkpoint created (no uncommitted changes)",
+            message: vcs.name === "jj"
+              ? `Checkpoint created via jj (op ${checkpoint.ref})`
+              : checkpoint.hadChanges
+                ? "Checkpoint created (changes stashed)"
+                : "Checkpoint created (no uncommitted changes)",
           };
         } else {
           checkpointInfo = {

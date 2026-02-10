@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { loadState, saveState } from "../../tasks/index.js";
-import { restoreCheckpoint, isGitRepo } from "../../git/index.js";
+import { detectVcs, gitProvider, jjProvider } from "../../vcs/index.js";
 
 export const failTaskSchema = z.object({
   taskId: z.string().describe("ID of the task that failed"),
@@ -102,16 +102,20 @@ export const failTaskTool = {
       };
 
       const shouldRollback = input.rollback ?? true;
-      if (shouldRollback && state.checkpoint?.taskId === input.taskId) {
+      if (shouldRollback && state.checkpoint) {
         rollbackInfo.attempted = true;
-        const inGitRepo = await isGitRepo();
-        
-        if (inGitRepo) {
-          const result = await restoreCheckpoint(input.taskId);
+        const vcs = state.checkpoint.vcs === "git"
+          ? gitProvider
+          : state.checkpoint.vcs === "jj"
+            ? jjProvider
+            : await detectVcs();
+
+        if (vcs) {
+          const result = await vcs.restoreCheckpoint(state.checkpoint, process.cwd());
           rollbackInfo.success = result.success;
           rollbackInfo.message = result.message;
         } else {
-          rollbackInfo.message = "Not in a git repository, cannot rollback";
+          rollbackInfo.message = "No VCS detected, cannot rollback";
         }
 
         // Clear checkpoint from state

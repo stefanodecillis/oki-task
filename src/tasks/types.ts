@@ -21,12 +21,7 @@ export interface ParseResult {
   warnings: string[];
 }
 
-export interface Checkpoint {
-  taskId: string;
-  stashRef: string;
-  hadChanges: boolean;
-  createdAt: string;
-}
+import type { VcsCheckpoint } from "../vcs/types.js";
 
 export interface TaskState {
   version: 1;
@@ -42,7 +37,7 @@ export interface TaskState {
     completedAt?: string;
     currentTaskIndex?: number;
   };
-  checkpoint?: Checkpoint;
+  checkpoint?: VcsCheckpoint;
 }
 
 export interface ValidationResult {
